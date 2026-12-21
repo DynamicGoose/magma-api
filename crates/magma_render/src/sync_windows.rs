@@ -377,6 +377,64 @@ pub fn sync_created_windows(
                 surface.configure(render_state.get_device(), &surface_config);
                 extracted_window.texture_format = Some(texture_format);
 
+                // get swapchain texture
+                match surface.get_current_texture() {
+                    Success(texture) => {
+                        let texture_view =
+                            texture
+                                .texture
+                                .create_view(&wgpu::wgt::TextureViewDescriptor {
+                                    format: Some(texture.texture.format().add_srgb_suffix()),
+                                    ..Default::default()
+                                });
+
+                        extracted_window.texture = Some(texture);
+                        extracted_window.texture_view = Some(texture_view);
+                    }
+                    Suboptimal(texture) => {
+                        let texture_view =
+                            texture
+                                .texture
+                                .create_view(&wgpu::wgt::TextureViewDescriptor {
+                                    format: Some(texture.texture.format().add_srgb_suffix()),
+                                    ..Default::default()
+                                });
+
+                        extracted_window.texture = Some(texture);
+                        extracted_window.texture_view = Some(texture_view);
+                    }
+                    Timeout | Occluded | Validation => (),
+                    Outdated => {
+                        surface.configure(render_state.get_device(), &surface_config);
+                        match surface.get_current_texture() {
+                            Success(texture) => {
+                                let texture_view = texture.texture.create_view(
+                                    &wgpu::wgt::TextureViewDescriptor {
+                                        format: Some(texture.texture.format().add_srgb_suffix()),
+                                        ..Default::default()
+                                    },
+                                );
+
+                                extracted_window.texture = Some(texture);
+                                extracted_window.texture_view = Some(texture_view);
+                            }
+                            Suboptimal(texture) => {
+                                let texture_view = texture.texture.create_view(
+                                    &wgpu::wgt::TextureViewDescriptor {
+                                        format: Some(texture.texture.format().add_srgb_suffix()),
+                                        ..Default::default()
+                                    },
+                                );
+
+                                extracted_window.texture = Some(texture);
+                                extracted_window.texture_view = Some(texture_view);
+                            }
+                            _ => (),
+                        }
+                    }
+                    Lost => panic!("Window Surface Lost"),
+                }
+
                 render_state
                     .render_world
                     .component_store

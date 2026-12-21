@@ -28,3 +28,10 @@ winit = ["magma_winit"]
 render = ["magma_render"]
 # ui = ["magma_ui"]
 # audio = ["magma_audio"]
+
+[profile.release]
+lto = true
+opt-level = 3
+codegen-units = 1
+incremental = false
+debug = false
