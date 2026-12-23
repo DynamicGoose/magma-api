@@ -4,6 +4,7 @@ use magma_app::{
     Module,
     magma_ecs::{Component, component::ComponentsRef, resource::ResMut, world::UnsafeWorldMut},
 };
+use magma_common::transform::Transform;
 
 use crate::{
     RenderSync,
@@ -63,5 +64,15 @@ impl<C: SyncComponent<ExtraData = ()> + 'static> Module for SyncComponentModule<
             .component_store
             .register_component::<C::Out>();
         app.add_system(RenderSync, sync_component::<C>).unwrap()
+    }
+}
+
+impl SyncComponent for Transform {
+    type Out = Transform;
+
+    type ExtraData = ();
+
+    fn extract(&self, _: usize, _: &Self::ExtraData) -> Self::Out {
+        *self
     }
 }

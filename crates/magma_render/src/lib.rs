@@ -3,6 +3,7 @@ use magma_app::{
     magma_ecs::rayon::join,
     schedule::{PostUpdate, PreUpdate, ScheduleLabel, Startup, Update},
 };
+use magma_common::transform::Transform;
 use magma_windowing::Window;
 use magma_winit::{
     WinitAppState, WinitModule,
@@ -13,12 +14,15 @@ use magma_winit::{
 };
 
 use crate::{
+    camera::Camera,
+    sync_component::SyncComponentModule,
     sync_entities::{MainEntity, SyncEntityModule, SyncToRenderWorld},
     sync_windows::{RenderWindow, SurfaceData, SyncWindowsModule},
 };
 
 pub use render_state::RenderState;
 
+pub mod camera;
 pub mod render_state;
 pub mod sync_component;
 pub mod sync_entities;
@@ -35,6 +39,8 @@ impl Module for RenderModule {
         app.register_schedule(RenderSync);
         app.add_module(SyncEntityModule);
         app.add_module(SyncWindowsModule);
+        app.add_module(SyncComponentModule::<Camera>::default());
+        app.add_module(SyncComponentModule::<Transform>::default());
     }
 }
 

@@ -1,0 +1,8 @@
+[package]
+name = "magma_common"
+version = "0.1.0-alpha"
+edition = "2024"
+
+[dependencies]
+magma_app = { path = "../magma_app", version = "0.3.0-alpha" }
+glam = "0.33.5"
