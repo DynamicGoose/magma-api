@@ -23,10 +23,12 @@ use crate::{
 pub use render_state::RenderState;
 
 pub mod camera;
+mod mesh;
 pub mod render_state;
 pub mod sync_component;
 pub mod sync_entities;
 pub mod sync_windows;
+pub mod vertex;
 
 pub struct RenderModule;
 

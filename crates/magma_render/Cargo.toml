@@ -14,6 +14,7 @@ magma_winit = { path = "../magma_winit", version = "0.2.0-alpha" }
 magma_windowing = { path = "../magma_windowing", version = "0.2.0-alpha" }
 wgpu = "30.0.1"
 pollster = "1.0.1"
+bytemuck = { version = "1.25.2", features = ["derive"] }
 
 [dev-dependencies]
 env_logger = "0.11.8"

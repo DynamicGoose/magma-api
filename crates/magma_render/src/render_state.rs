@@ -198,16 +198,16 @@ fn renderer(render_state: &mut RenderState) {
                         label: Some("Render Encoder"),
                     });
             {
-                let _render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                let mut _render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("RenderPass"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &view,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color {
-                                r: 0.2,
+                                r: 0.0,
                                 g: 0.0,
-                                b: 0.2,
+                                b: 0.0,
                                 a: 1.0,
                             }),
                             store: wgpu::StoreOp::Store,
@@ -219,6 +219,8 @@ fn renderer(render_state: &mut RenderState) {
                     timestamp_writes: None,
                     multiview_mask: None,
                 });
+
+                // render_pass.set_pipeline(pipeline); TODO: pipelines
             }
             render_state
                 .get_queue()
