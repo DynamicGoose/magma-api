@@ -2,15 +2,15 @@ use magma_app::{World, magma_ecs::world::UnsafeWorldMut};
 use pollster::FutureExt;
 use wgpu::{Adapter, Device, DeviceDescriptor, Instance, Queue, RequestAdapterOptions};
 
-use crate::sync_windows::RenderWindow;
+use crate::{render_graph::RenderGraph, sync_windows::RenderWindow};
 
 pub struct RenderState<'a, 'b> {
     wgpu_instance: Instance,
     wgpu_adapter: (Adapter, RequestAdapterOptions<'a, 'b>),
     wgpu_device: (Device, DeviceDescriptor<'a>),
     wgpu_queue: Queue,
-    pub renderer: fn(&mut RenderState),
     pub render_world: World,
+    pub render_graph: RenderGraph,
 }
 
 impl<'a, 'b> Default for RenderState<'a, 'b> {
@@ -56,8 +56,8 @@ impl<'a, 'b> Default for RenderState<'a, 'b> {
             wgpu_adapter: (wgpu_adapter, adapter_options),
             wgpu_device: (wgpu_device, device_desc),
             wgpu_queue,
-            renderer,
             render_world,
+            render_graph: RenderGraph::new(),
         }
     }
 }
@@ -180,52 +180,69 @@ impl<'a, 'b> RenderState<'a, 'b> {
     pub fn get_queue(&self) -> &Queue {
         &self.wgpu_queue
     }
-}
 
-fn renderer(render_state: &mut RenderState) {
-    for (_, render_window) in
-        unsafe { UnsafeWorldMut::new(&mut render_state.render_world).get_mut() }
+    pub fn render(&self) {
+        self.render_graph.render(self);
+    }
+
+    pub fn present(&mut self) {
+        for (_, render_window) in self
+            .render_world
             .component_store
             .get_components_mut::<RenderWindow>()
             .unwrap()
-    {
-        if let Some(texture) = render_window.texture.take() {
-            let view = render_window.texture_view.take().unwrap();
-            let mut encoder =
-                render_state
-                    .get_device()
-                    .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                        label: Some("Render Encoder"),
-                    });
-            {
-                let mut _render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("RenderPass"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &view,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color {
-                                r: 0.0,
-                                g: 0.0,
-                                b: 0.0,
-                                a: 1.0,
-                            }),
-                            store: wgpu::StoreOp::Store,
-                        },
-                        depth_slice: None,
-                    })],
-                    depth_stencil_attachment: None,
-                    occlusion_query_set: None,
-                    timestamp_writes: None,
-                    multiview_mask: None,
-                });
-
-                // render_pass.set_pipeline(pipeline); TODO: pipelines
+        {
+            if let Some(texture) = render_window.texture.take() {
+                self.wgpu_queue.present(texture);
             }
-            render_state
-                .get_queue()
-                .submit(std::iter::once(encoder.finish()));
-            render_state.get_queue().present(texture);
         }
     }
 }
+
+// fn renderer(render_state: &mut RenderState) {
+//     for (_, render_window) in
+//         unsafe { UnsafeWorldMut::new(&mut render_state.render_world).get_mut() }
+//             .component_store
+//             .get_components_mut::<RenderWindow>()
+//             .unwrap()
+//     {
+//         if let Some(texture) = render_window.texture.take() {
+//             let view = render_window.texture_view.as_ref().unwrap();
+//             let mut encoder =
+//                 render_state
+//                     .get_device()
+//                     .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+//                         label: Some("Render Encoder"),
+//                     });
+//             {
+//                 let mut _render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+//                     label: Some("RenderPass"),
+//                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+//                         view: view,
+//                         resolve_target: None,
+//                         ops: wgpu::Operations {
+//                             load: wgpu::LoadOp::Clear(wgpu::Color {
+//                                 r: 0.0,
+//                                 g: 0.0,
+//                                 b: 0.0,
+//                                 a: 1.0,
+//                             }),
+//                             store: wgpu::StoreOp::Store,
+//                         },
+//                         depth_slice: None,
+//                     })],
+//                     depth_stencil_attachment: None,
+//                     occlusion_query_set: None,
+//                     timestamp_writes: None,
+//                     multiview_mask: None,
+//                 });
+
+//                 // render_pass.set_pipeline(pipeline); TODO: pipelines
+//             }
+//             render_state
+//                 .get_queue()
+//                 .submit(std::iter::once(encoder.finish()));
+//             render_state.get_queue().present(texture);
+//         }
+//     }
+// }

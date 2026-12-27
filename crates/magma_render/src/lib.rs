@@ -24,6 +24,7 @@ pub use render_state::RenderState;
 
 pub mod camera;
 mod mesh;
+pub mod render_graph;
 pub mod render_state;
 pub mod sync_component;
 pub mod sync_entities;
@@ -119,7 +120,8 @@ impl ApplicationHandler for RenderAppState {
                 self.app_state.app.world.event_manager.clear();
             },
             || {
-                (render_state.renderer)(&mut render_state);
+                render_state.render();
+                render_state.present();
             },
         );
 

@@ -3,6 +3,7 @@ use magma_app::magma_ecs::resource::{Res, ResMut};
 use magma_app::magma_ecs::systems::IntoSystem;
 use magma_app::magma_ecs::{Component, ComponentStore};
 use magma_app::{App, module::Module, schedule::Update};
+use magma_render::render_graph::{GraphNode, default_graph};
 use magma_render::sync_entities::{RenderEntity, SyncToRenderWorld};
 use magma_render::sync_windows::RenderWindow;
 use magma_render::{RenderModule, RenderState, RenderSync};
@@ -28,10 +29,13 @@ struct TestModule;
 impl Module for TestModule {
     fn init(self, app: &mut App) {
         app.world.resource_store.insert(0_u32);
-        app.world
-            .resource_store
-            .get_mut::<RenderState>()
-            .unwrap()
+
+        let render_state = app.world.resource_store.get_mut::<RenderState>().unwrap();
+
+        render_state
+            .render_graph
+            .add_node(GraphNode::new("clear", default_graph::clear_pass));
+        render_state
             .render_world
             .component_store
             .register_component::<TestRenderComp>();
