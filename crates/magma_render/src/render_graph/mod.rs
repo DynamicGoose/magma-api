@@ -8,10 +8,12 @@ use magma_app::{
 use crate::RenderState;
 
 pub use render_context::RenderContext;
+pub use resource::{RenderResource, RenderResources};
 
 pub mod default_graph;
+pub mod resource;
+
 mod render_context;
-mod resource;
 
 pub struct RenderGraph {
     nodes: HashMap<String, GraphNode>,
