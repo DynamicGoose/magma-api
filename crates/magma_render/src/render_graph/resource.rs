@@ -1,108 +1,125 @@
 use std::collections::HashMap;
 
-pub struct RenderResources<R: RenderResource + Send + Sync> {
-    resources: HashMap<String, R>,
+pub struct RenderGraphResources {
+    resources: HashMap<String, RenderGraphResource>,
 }
 
-impl<R: RenderResource + Send + Sync> RenderResources<R> {
+impl RenderGraphResources {
     pub fn new() -> Self {
         Self {
             resources: HashMap::new(),
         }
     }
 
-    pub fn insert(&mut self, resource: R) -> Option<R> {
+    pub fn insert(&mut self, resource: RenderGraphResource) -> Option<RenderGraphResource> {
         self.resources.insert(resource.label(), resource)
     }
 
-    pub fn remove(&mut self, label: &str) -> Option<R> {
+    pub fn remove(&mut self, label: &str) -> Option<RenderGraphResource> {
         self.resources.remove(label)
     }
 
-    pub fn get(&self, label: &str) -> Option<&R> {
+    pub fn get(&self, label: &str) -> Option<&RenderGraphResource> {
         self.resources.get(label)
     }
 
-    pub fn get_mut(&mut self, label: &str) -> Option<&mut R> {
+    pub fn get_mut(&mut self, label: &str) -> Option<&mut RenderGraphResource> {
         self.resources.get_mut(label)
     }
 }
 
-pub trait RenderResource {
-    fn label(&self) -> String;
-}
-
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
-pub struct Texture {
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct RenderGraphResource {
     label: String,
-    value: wgpu::Texture,
+    data: RenderGraphResourceData,
 }
 
-impl Texture {
-    pub fn from_wgpu(label: &str, value: wgpu::Texture) -> Self {
+impl RenderGraphResource {
+    pub fn new(label: &str, data: RenderGraphResourceData) -> Self {
         Self {
             label: label.to_owned(),
-            value,
+            data,
         }
     }
 
-    pub fn create_view(&self, desc: &wgpu::TextureViewDescriptor) -> wgpu::TextureView {
-        self.value.create_view(desc)
-    }
-}
-
-impl RenderResource for Texture {
-    fn label(&self) -> String {
+    pub fn label(&self) -> String {
         self.label.to_owned()
     }
+
+    pub fn data(&self) -> &RenderGraphResourceData {
+        &self.data
+    }
+
+    pub fn data_mut(&mut self) -> &mut RenderGraphResourceData {
+        &mut self.data
+    }
 }
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
-pub struct CachedRenderPipeline {
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum RenderGraphResourceData {
+    Texture(wgpu::Texture),
+    Buffer(wgpu::Buffer),
+    BindGroup(wgpu::BindGroup),
+    RenderPipeline(wgpu::RenderPipeline),
+    ComputPipeline(wgpu::ComputePipeline),
+}
+
+#[derive(Clone, Debug)]
+pub struct RenderGraphResourceDescriptor {
     label: String,
-    value: wgpu::RenderPipeline,
+    descriptor: RenderGraphResourceDataDescriptor,
 }
 
-impl CachedRenderPipeline {
-    pub fn from_wgpu(label: &str, value: wgpu::RenderPipeline) -> Self {
+impl RenderGraphResourceDescriptor {
+    pub fn texture(label: &str, desc: wgpu::TextureDescriptor<'static>) -> Self {
         Self {
             label: label.to_owned(),
-            value,
+            descriptor: RenderGraphResourceDataDescriptor::Texture(desc),
         }
     }
 
-    pub fn get_bind_group_layout(&self, index: u32) -> wgpu::BindGroupLayout {
-        self.value.get_bind_group_layout(index)
-    }
-}
-
-impl RenderResource for CachedRenderPipeline {
-    fn label(&self) -> String {
-        self.label.to_owned()
-    }
-}
-
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
-pub struct CachedComputePipeline {
-    label: String,
-    value: wgpu::ComputePipeline,
-}
-
-impl CachedComputePipeline {
-    pub fn from_wgpu(label: &str, value: wgpu::ComputePipeline) -> Self {
+    pub fn buffer(label: &str, desc: wgpu::BufferDescriptor<'static>) -> Self {
         Self {
             label: label.to_owned(),
-            value,
+            descriptor: RenderGraphResourceDataDescriptor::Buffer(desc),
         }
     }
 
-    pub fn get_bind_group_layout(&self, index: u32) -> wgpu::BindGroupLayout {
-        self.value.get_bind_group_layout(index)
+    pub fn bind_group(label: &str, desc: wgpu::BindGroupDescriptor<'static>) -> Self {
+        Self {
+            label: label.to_owned(),
+            descriptor: RenderGraphResourceDataDescriptor::BindGroup(desc),
+        }
+    }
+
+    pub fn render_pipeline(label: &str, desc: wgpu::RenderPipelineDescriptor<'static>) -> Self {
+        Self {
+            label: label.to_owned(),
+            descriptor: RenderGraphResourceDataDescriptor::RenderPipeline(desc),
+        }
+    }
+
+    pub fn compute_pipeline(label: &str, desc: wgpu::ComputePipelineDescriptor<'static>) -> Self {
+        Self {
+            label: label.to_owned(),
+            descriptor: RenderGraphResourceDataDescriptor::ComputePipeline(desc),
+        }
+    }
+
+    pub fn label(&self) -> String {
+        self.label.to_owned()
+    }
+
+    pub fn desc(&self) -> &RenderGraphResourceDataDescriptor {
+        &self.descriptor
     }
 }
 
-impl RenderResource for CachedComputePipeline {
-    fn label(&self) -> String {
-        self.label.to_owned()
-    }
+#[derive(Clone, Debug)]
+pub enum RenderGraphResourceDataDescriptor {
+    Texture(wgpu::TextureDescriptor<'static>),
+    Buffer(wgpu::BufferDescriptor<'static>),
+    BindGroup(wgpu::BindGroupDescriptor<'static>),
+    RenderPipeline(wgpu::RenderPipelineDescriptor<'static>),
+    ComputePipeline(wgpu::ComputePipelineDescriptor<'static>),
 }

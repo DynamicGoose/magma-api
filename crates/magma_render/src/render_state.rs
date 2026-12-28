@@ -1,8 +1,11 @@
-use magma_app::{World, magma_ecs::world::UnsafeWorldMut};
+use magma_app::World;
 use pollster::FutureExt;
 use wgpu::{Adapter, Device, DeviceDescriptor, Instance, Queue, RequestAdapterOptions};
 
-use crate::{render_graph::RenderGraph, sync_windows::RenderWindow};
+use crate::{
+    render_graph::{RenderGraph, RenderGraphResources},
+    sync_windows::RenderWindow,
+};
 
 pub struct RenderState<'a, 'b> {
     wgpu_instance: Instance,
@@ -49,7 +52,11 @@ impl<'a, 'b> Default for RenderState<'a, 'b> {
             .block_on()
             .unwrap();
 
-        let render_world = World::default();
+        let mut render_world = World::default();
+
+        render_world
+            .resource_store
+            .insert(RenderGraphResources::new());
 
         Self {
             wgpu_instance,
@@ -182,7 +189,15 @@ impl<'a, 'b> RenderState<'a, 'b> {
     }
 
     pub fn render(&self) {
-        self.render_graph.render(self);
+        for (_, render_window) in self
+            .render_world
+            .component_store
+            .get_components_ref::<RenderWindow>()
+            .unwrap()
+        {
+            let out_view = render_window.texture_view.as_ref().unwrap();
+            self.render_graph.render(self, out_view);
+        }
     }
 
     pub fn present(&mut self) {

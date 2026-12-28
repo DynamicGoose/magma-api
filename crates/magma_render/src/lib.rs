@@ -23,6 +23,7 @@ use crate::{
 pub use render_state::RenderState;
 
 pub mod camera;
+pub mod errors;
 mod mesh;
 pub mod render_graph;
 pub mod render_state;

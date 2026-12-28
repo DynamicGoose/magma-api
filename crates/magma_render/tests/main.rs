@@ -34,7 +34,8 @@ impl Module for TestModule {
 
         render_state
             .render_graph
-            .add_node(GraphNode::new("clear", default_graph::clear_pass));
+            .add_node(GraphNode::new("clear", default_graph::clear_pass))
+            .unwrap();
         render_state
             .render_world
             .component_store
