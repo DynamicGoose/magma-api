@@ -167,7 +167,7 @@ impl RenderGraph {
 
     /// Run the RenderGraph on a [`RenderState`].
     /// This will only submit to the queue. Call [`present`](crate::render_state::RenderState::present) to present to all windows.
-    pub fn render(&self, render_state: &RenderState, out_view: &wgpu::TextureView) {
+    pub fn render(&self, render_state: &RenderState) {
         let device = render_state.get_device();
         let queue = render_state.get_queue();
         let render_graph_resources = render_state
@@ -191,7 +191,7 @@ impl RenderGraph {
                 }
 
                 f.0(
-                    RenderContext::new(device, &mut encoder, out_view, resources),
+                    RenderContext::new(device, &mut encoder, resources),
                     &render_state.render_world,
                 );
 

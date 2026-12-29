@@ -6,7 +6,6 @@ use crate::render_graph::resource::RenderGraphResource;
 pub struct RenderContext<'a> {
     pub device: &'a wgpu::Device,
     pub encoder: &'a mut wgpu::CommandEncoder,
-    pub out_view: &'a wgpu::TextureView,
     resources: HashMap<String, &'a RenderGraphResource>,
 }
 
@@ -14,13 +13,11 @@ impl<'a> RenderContext<'a> {
     pub fn new(
         device: &'a wgpu::Device,
         encoder: &'a mut wgpu::CommandEncoder,
-        out_view: &'a wgpu::TextureView,
         resources: HashMap<String, &'a RenderGraphResource>,
     ) -> Self {
         Self {
             device,
             encoder,
-            out_view,
             resources,
         }
     }

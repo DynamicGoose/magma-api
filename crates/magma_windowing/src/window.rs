@@ -71,9 +71,22 @@ impl Window {
     }
 }
 
+/// Marker for the Primary application window
+#[derive(Component, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
+pub struct MainWindow;
+
 /// Marks a window that has been requested to close
 #[derive(Component, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
 pub struct ClosingWindow;
+
+/// Reference to a [`Window`] component
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum WindowRef {
+    /// Use the window component of the provided entity.
+    Entity(usize),
+    /// Use the main window marked by [`MainWindow`].
+    Main,
+}
 
 /// Position of a window
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]

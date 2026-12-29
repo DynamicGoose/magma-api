@@ -189,15 +189,7 @@ impl<'a, 'b> RenderState<'a, 'b> {
     }
 
     pub fn render(&self) {
-        for (_, render_window) in self
-            .render_world
-            .component_store
-            .get_components_ref::<RenderWindow>()
-            .unwrap()
-        {
-            let out_view = render_window.texture_view.as_ref().unwrap();
-            self.render_graph.render(self, out_view);
-        }
+        self.render_graph.render(self);
     }
 
     pub fn present(&mut self) {

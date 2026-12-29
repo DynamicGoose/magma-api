@@ -35,12 +35,15 @@ fn sync_component<C: SyncComponent<ExtraData = ()> + 'static>(
         .component_store
         .get_components_mut::<C::Out>()
         .unwrap();
+
+    // sync removed components
     for (index, main_entity) in main_entities {
         if components.get(main_entity.id()).is_none() {
             render_components.remove(index);
         }
     }
 
+    // sync components
     for (index, c) in components.iter() {
         match render_entities.get(index) {
             Some(render_entity) => {
@@ -51,15 +54,21 @@ fn sync_component<C: SyncComponent<ExtraData = ()> + 'static>(
     }
 }
 
-#[derive(Default)]
 pub struct SyncComponentModule<C: SyncComponent + 'static>(PhantomData<C>);
+
+impl<C: SyncComponent> Default for SyncComponentModule<C> {
+    fn default() -> Self {
+        Self(PhantomData)
+    }
+}
 
 impl<C: SyncComponent<ExtraData = ()> + 'static> Module for SyncComponentModule<C> {
     fn init(self, app: &mut magma_app::App) {
+        app.world.component_store.register_component::<C>();
         app.world
             .resource_store
             .get_mut::<RenderState>()
-            .expect("Register Render Module!")
+            .expect("RenderModule not registered!")
             .render_world
             .component_store
             .register_component::<C::Out>();

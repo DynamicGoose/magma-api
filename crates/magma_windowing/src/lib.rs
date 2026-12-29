@@ -1,6 +1,6 @@
 use magma_app::{App, module::Module, schedule::PostUpdate};
 pub use monitor::{Monitor, PrimaryMonitor};
-pub use window::{ClosingWindow, Window};
+pub use window::{ClosingWindow, MainWindow, Window, WindowRef};
 use window_event::*;
 
 use crate::systems::delete_pending_windows;
@@ -26,6 +26,7 @@ impl Module for WindowingModule {
             .component_store
             .register_component::<PrimaryMonitor>();
         app.world.component_store.register_component::<Window>();
+        app.world.component_store.register_component::<MainWindow>();
         app.world
             .component_store
             .register_component::<ClosingWindow>();

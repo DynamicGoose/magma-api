@@ -51,7 +51,7 @@ use magma_input::input_event::{
 use magma_windowing::monitor::VideoMode;
 use magma_windowing::raw_handle::WindowWrapper;
 use magma_windowing::window::{CursorPosition, WindowResolution, WindowTheme};
-use magma_windowing::{ClosingWindow, Monitor, PrimaryMonitor, window_event::*};
+use magma_windowing::{ClosingWindow, MainWindow, Monitor, PrimaryMonitor, window_event::*};
 use magma_windowing::{Window, WindowingModule};
 use windows::Windows;
 use winit::event_loop::ActiveEventLoop;
@@ -521,7 +521,7 @@ fn winit_event_loop(mut app: App) {
     // create primary window
     app.world
         .component_store
-        .create_entity(Window::new())
+        .create_entity((Window::new(), MainWindow))
         .unwrap();
     // set up winit event loop
     let event_loop = EventLoop::new().unwrap();
