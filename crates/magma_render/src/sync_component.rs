@@ -2,34 +2,25 @@ use std::marker::PhantomData;
 
 use magma_app::{
     Module,
-    magma_ecs::{Component, component::ComponentsRef, resource::ResMut, world::UnsafeWorldMut},
+    magma_ecs::{Component, component::ComponentsRef, resource::ResMut},
 };
 use magma_common::transform::Transform;
+use magma_windowing::MainWindow;
 
-use crate::{
-    RenderSync,
-    render_state::RenderState,
-    sync_entities::{MainEntity, RenderEntity},
-};
+use crate::{RenderSync, render_state::RenderState};
 
 /// A component, that can be synced to the render world.
 pub trait SyncComponent: Component {
     type Out: Component;
     type ExtraData;
 
-    fn extract(&self, index: usize, data: &Self::ExtraData) -> Self::Out;
+    fn extract(&self, data: &Self::ExtraData) -> Self::Out;
 }
 
 fn sync_component<C: SyncComponent<ExtraData = ()> + 'static>(
     components: ComponentsRef<C>,
-    render_entities: ComponentsRef<RenderEntity>,
     mut render_state: ResMut<RenderState>,
 ) {
-    // SAFETY: Not borrowing the same data
-    let main_entities = unsafe { UnsafeWorldMut::new(&mut render_state.render_world).get_ref() }
-        .component_store
-        .get_components_ref::<MainEntity>()
-        .unwrap();
     let render_components = render_state
         .render_world
         .component_store
@@ -37,20 +28,15 @@ fn sync_component<C: SyncComponent<ExtraData = ()> + 'static>(
         .unwrap();
 
     // sync removed components
-    for (index, main_entity) in main_entities {
-        if components.get(main_entity.id()).is_none() {
+    for index in render_components.iter().map(|(i, _)| i).collect::<Vec<_>>() {
+        if components.get(index).is_none() {
             render_components.remove(index);
         }
     }
 
     // sync components
     for (index, c) in components.iter() {
-        match render_entities.get(index) {
-            Some(render_entity) => {
-                render_components.insert(render_entity.id(), c.extract(index, &()));
-            }
-            None => (),
-        }
+        render_components.insert(index, c.extract(&()));
     }
 }
 
@@ -81,7 +67,17 @@ impl SyncComponent for Transform {
 
     type ExtraData = ();
 
-    fn extract(&self, _: usize, _: &Self::ExtraData) -> Self::Out {
+    fn extract(&self, _: &Self::ExtraData) -> Self::Out {
+        *self
+    }
+}
+
+impl SyncComponent for MainWindow {
+    type Out = MainWindow;
+
+    type ExtraData = ();
+
+    fn extract(&self, _: &Self::ExtraData) -> Self::Out {
         *self
     }
 }

@@ -1,17 +1,14 @@
 use magma_app::magma_ecs::{
-    Component, component::ComponentsRef, resource::ResMut, world::UnsafeWorldMut,
+    Component,
+    component::{ComponentsMut, ComponentsRef},
 };
 use magma_common::{
     glam::{Mat4, UVec2, Vec3, camera},
     transform::Transform,
 };
-use magma_windowing::WindowRef;
+use magma_windowing::{MainWindow, Window, WindowRef};
 
-use crate::{
-    RenderState,
-    sync_component::SyncComponent,
-    sync_entities::{MainEntity, RenderEntity},
-};
+use crate::{sync_component::SyncComponent, sync_windows::RenderWindow};
 
 #[derive(Clone, Copy, PartialEq, Debug, Component)]
 pub struct Camera {
@@ -38,66 +35,115 @@ impl Camera {
     }
 }
 
+impl SyncComponent for Camera {
+    type Out = Camera;
+    type ExtraData = ();
+
+    fn extract(&self, _: &Self::ExtraData) -> Self::Out {
+        *self
+    }
+}
+
 #[derive(Component, Clone, PartialEq, Debug)]
-pub struct ExtractedCamera {
+pub struct CameraRenderData {
     pub view_projection: Mat4,
-    pub view_dimensions: Option<ViewDimensions>,
-    pub texture_view: Option<wgpu::TextureView>,
+    pub view_dimensions: ViewDimensions,
+    pub texture_view: wgpu::TextureView,
     pub order: isize,
 }
 
-impl SyncComponent for Camera {
-    type Out = ExtractedCamera;
-    type ExtraData = Transform;
-
-    fn extract(&self, _: usize, transform: &Self::ExtraData) -> Self::Out {
-        ExtractedCamera {
-            view_projection: self.view_projection_matrix(
-                transform.pos,
-                transform.forward(),
-                transform.up(),
-            ),
-            view_dimensions: self.view_dimensions,
-            texture_view: None,
-            order: self.order,
+/// A system that prepares camera data for rendering
+pub fn prepare_camera_data(
+    cameras: ComponentsRef<Camera>,
+    mut camera_data: ComponentsMut<CameraRenderData>,
+    windows: ComponentsRef<RenderWindow>,
+    transforms: ComponentsRef<Transform>,
+    main_window: ComponentsRef<MainWindow>,
+) {
+    // remove stale data
+    for index in camera_data.iter().map(|(i, _)| i).collect::<Vec<_>>() {
+        if cameras.get(index).is_none() {
+            camera_data.remove(index);
         }
+    }
+
+    if cameras.len() == 0 {
+        return;
+    }
+
+    let main_window = match main_window.iter().last() {
+        Some((i, _)) => windows.get(i).expect("Primary Window missing!"),
+        None => windows.iter().nth(0).unwrap().1,
+    };
+
+    for (index, camera) in cameras.iter() {
+        let view_projection = if let Some(transform) = transforms.get(index) {
+            camera.view_projection_matrix(transform.pos, transform.forward(), transform.up())
+        } else {
+            // set view transform to 0
+            camera.view_projection_matrix(Vec3::default(), Vec3::default(), Vec3::default())
+        };
+
+        let texture_view = match camera.window_target {
+            WindowRef::Entity(id) => windows
+                .get(id)
+                .expect("Invalid WindowRef!")
+                .texture_view
+                .as_ref()
+                .unwrap()
+                .to_owned(),
+            WindowRef::Main => main_window.texture_view.as_ref().unwrap().to_owned(),
+        };
+
+        let view_dimensions = match camera.view_dimensions {
+            Some(dim) => dim,
+            None => ViewDimensions {
+                position: UVec2::new(0, 0),
+                size: UVec2::new(
+                    texture_view.texture().width(),
+                    texture_view.texture().height(),
+                ),
+            },
+        };
+
+        camera_data.insert(
+            index,
+            CameraRenderData {
+                view_projection,
+                view_dimensions,
+                texture_view,
+                order: camera.order,
+            },
+        );
     }
 }
 
-// TODO: add Schedules (Prepare, RenderGraph) to render app. Set camera texture_views in prepare
-pub fn sync_cameras(
-    cameras: ComponentsRef<Camera>,
-    transforms: ComponentsRef<Transform>,
-    render_entities: ComponentsRef<RenderEntity>,
-    mut render_state: ResMut<RenderState>,
+/// System for deleting cameras without a window.
+pub fn delete_windowless_cameras(
+    mut cameras: ComponentsMut<Camera>,
+    windows: ComponentsRef<Window>,
 ) {
-    // SAFETY: Not borrowing the same data
-    let main_entities = unsafe { UnsafeWorldMut::new(&mut render_state.render_world).get_ref() }
-        .component_store
-        .get_components_ref::<MainEntity>()
-        .unwrap();
-    let render_components = render_state
-        .render_world
-        .component_store
-        .get_components_mut::<ExtractedCamera>()
-        .unwrap();
-
-    // sync removed components
-    for (index, main_entity) in main_entities {
-        if cameras.get(main_entity.id()).is_none() {
-            render_components.remove(index);
+    if windows.len() == 0 {
+        for i in cameras.iter().map(|(i, _)| i).collect::<Vec<_>>() {
+            cameras.remove(i);
         }
-    }
-
-    // sync components
-    for (index, c) in cameras.iter() {
-        match render_entities.get(index) {
-            Some(render_entity) => {
-                if let Some(transform) = transforms.get(index) {
-                    render_components.insert(render_entity.id(), c.extract(index, transform));
+    } else {
+        let windowless = cameras
+            .iter()
+            .filter_map(|(i, camera)| match camera.window_target {
+                WindowRef::Entity(id) => {
+                    if windows.get(id).is_none() {
+                        Some(i)
+                    } else {
+                        None
+                    }
                 }
-            }
-            None => (),
+                WindowRef::Main => None,
+            })
+            .collect::<Vec<_>>();
+
+        for index in windowless {
+            cameras.remove(index);
         }
     }
 }

@@ -4,7 +4,6 @@ use magma_app::magma_ecs::systems::IntoSystem;
 use magma_app::magma_ecs::{Component, ComponentStore};
 use magma_app::{App, module::Module, schedule::Update};
 use magma_render::render_graph::{GraphNode, default_graph};
-use magma_render::sync_entities::{RenderEntity, SyncToRenderWorld};
 use magma_render::sync_windows::RenderWindow;
 use magma_render::{RenderModule, RenderState, RenderSync};
 use magma_windowing::Window;
@@ -18,7 +17,7 @@ fn main() {
     for _ in 0..4 {
         app.world
             .component_store
-            .create_entity((Window::new(), SyncToRenderWorld))
+            .create_entity(Window::new())
             .unwrap();
     }
     app.run();
@@ -53,33 +52,20 @@ impl Module for TestModule {
 #[derive(Component, Debug)]
 struct TestRenderComp;
 
-fn check_render_windows(
-    windows: ComponentsRef<Window>,
-    render_entities: ComponentsRef<RenderEntity>,
-    state: Res<RenderState>,
-) {
+fn check_render_windows(windows: ComponentsRef<Window>, state: Res<RenderState>) {
     for (index, _) in windows.iter() {
-        match render_entities.get(index) {
-            Some(render_entity) => {
-                match state
-                    .render_world
-                    .component_store
-                    .get_components_ref::<RenderWindow>()
-                    .unwrap()
-                    .get(render_entity.id())
-                {
-                    Some(render_window) => println!(
-                        "Window with render id {} has render window {:?}",
-                        render_entity.id(),
-                        render_window
-                    ),
-                    None => println!(
-                        "Window has following render id {}, but no window",
-                        render_entity.id()
-                    ),
-                }
-            }
-            None => println!("Window does not have render id"),
+        match state
+            .render_world
+            .component_store
+            .get_components_ref::<RenderWindow>()
+            .unwrap()
+            .get(index)
+        {
+            Some(render_window) => println!(
+                "Window with render id {} has render window {:?}",
+                index, render_window
+            ),
+            None => println!("Window has following render id {}, but no window", index),
         }
     }
 }

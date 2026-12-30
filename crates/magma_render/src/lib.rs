@@ -1,10 +1,13 @@
 use magma_app::{
     App, Module,
-    magma_ecs::rayon::join,
-    schedule::{PostUpdate, PreUpdate, ScheduleLabel, Startup, Update},
+    magma_ecs::{rayon::join, systems::IntoSystem},
+    schedule::{PostUpdate, PreUpdate, Schedule, ScheduleLabel, Startup, Update},
 };
-use magma_common::transform::Transform;
-use magma_windowing::Window;
+use magma_common::{
+    glam::{Quat, Vec3},
+    transform::Transform,
+};
+use magma_windowing::{MainWindow, Window, systems::delete_pending_windows};
 use magma_winit::{
     WinitAppState, WinitModule,
     winit::{
@@ -14,9 +17,8 @@ use magma_winit::{
 };
 
 use crate::{
-    camera::Camera,
+    camera::{Camera, CameraRenderData, delete_windowless_cameras, prepare_camera_data},
     sync_component::SyncComponentModule,
-    sync_entities::{MainEntity, SyncEntityModule, SyncToRenderWorld},
     sync_windows::{RenderWindow, SurfaceData, SyncWindowsModule},
 };
 
@@ -28,7 +30,6 @@ mod mesh;
 pub mod render_graph;
 pub mod render_state;
 pub mod sync_component;
-pub mod sync_entities;
 pub mod sync_windows;
 pub mod vertex;
 
@@ -38,24 +39,33 @@ impl Module for RenderModule {
     fn init(self, app: &mut App) {
         app.add_module(WinitModule);
         app.set_runner(rendering_runner);
+        app.add_system(
+            PostUpdate,
+            delete_windowless_cameras.after(delete_pending_windows),
+        )
+        .unwrap();
         app.world.resource_store.insert(RenderState::default());
-        // app.world.resource_store.insert(Renderer(renderer));
         app.register_schedule(RenderSync);
-        app.add_module(SyncEntityModule);
+        app.register_schedule(RenderPrepare);
+        app.add_system(RenderPrepare, prepare_camera_data).unwrap();
+        // app.add_module(SyncEntityModule);
         app.add_module(SyncWindowsModule);
         app.add_module(SyncComponentModule::<Camera>::default());
         app.add_module(SyncComponentModule::<Transform>::default());
+        app.add_module(SyncComponentModule::<MainWindow>::default());
     }
 }
 
 pub struct RenderAppState {
     app_state: WinitAppState,
+    render_prepare_schedule: Schedule,
 }
 
 impl RenderAppState {
-    pub fn new(app: App) -> Self {
+    pub fn new(app: App, prepare_schedule: Schedule) -> Self {
         Self {
             app_state: WinitAppState::new(app),
+            render_prepare_schedule: prepare_schedule,
         }
     }
 }
@@ -73,15 +83,15 @@ impl ApplicationHandler for RenderAppState {
         render_state
             .render_world
             .component_store
-            .register_component::<MainEntity>();
-        render_state
-            .render_world
-            .component_store
             .register_component::<RenderWindow>();
         render_state
             .render_world
             .component_store
             .register_component::<SurfaceData>();
+        render_state
+            .render_world
+            .component_store
+            .register_component::<CameraRenderData>();
         self.app_state.resumed(event_loop);
     }
 
@@ -121,6 +131,8 @@ impl ApplicationHandler for RenderAppState {
                 self.app_state.app.world.event_manager.clear();
             },
             || {
+                self.render_prepare_schedule
+                    .run(&mut render_state.render_world);
                 render_state.render();
                 render_state.present();
             },
@@ -131,13 +143,53 @@ impl ApplicationHandler for RenderAppState {
 }
 
 fn rendering_runner(mut app: App) {
+    let window_entity = app
+        .world
+        .component_store
+        .create_entity((Window::new(), MainWindow))
+        .unwrap();
+    let window_component = app
+        .world
+        .component_store
+        .get_components_ref::<Window>()
+        .unwrap()
+        .get(window_entity)
+        .unwrap();
+
     app.world
         .component_store
-        .create_entity((Window::new(), SyncToRenderWorld))
+        .create_entity((
+            Camera {
+                vertical_fov: 45.0,
+                aspect_ratio: window_component.resolution.width() as f32
+                    / window_component.resolution.height() as f32,
+                near: 0.1,
+                far: 100.0,
+                view_dimensions: None,
+                window_target: magma_windowing::WindowRef::Main,
+                order: 0,
+            },
+            Transform::new(Vec3::default(), Quat::default(), Vec3::new(1.0, 1.0, 1.0)),
+        ))
+        .unwrap();
+
+    let mut render_prepare_schedule = app
+        .remove_schedule(RenderPrepare)
+        .expect("RenderPrepare schedule is missing!");
+
+    render_prepare_schedule
+        .init(
+            &mut app
+                .world
+                .resource_store
+                .get_mut::<RenderState>()
+                .unwrap()
+                .render_world,
+        )
         .unwrap();
     let event_loop = EventLoop::new().unwrap();
     event_loop.set_control_flow(ControlFlow::Poll);
-    let mut app = RenderAppState::new(app);
+    let mut app = RenderAppState::new(app, render_prepare_schedule);
     app.app_state.app.run_schedule(Startup);
     event_loop.run_app(&mut app).unwrap();
 }
@@ -146,3 +198,8 @@ fn rendering_runner(mut app: App) {
 pub struct RenderSync;
 
 impl ScheduleLabel for RenderSync {}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
+pub struct RenderPrepare;
+
+impl ScheduleLabel for RenderPrepare {}
