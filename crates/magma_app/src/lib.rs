@@ -67,6 +67,29 @@ impl App {
         self.schedules.get_mut(label).unwrap().run(&mut self.world);
     }
 
+    pub fn get_schedule(&self, label: impl ScheduleLabel + 'static) -> Option<&Schedule> {
+        self.schedules.get(label)
+    }
+
+    pub fn get_schedule_mut(
+        &mut self,
+        label: impl ScheduleLabel + 'static,
+    ) -> Option<&mut Schedule> {
+        self.schedules.get_mut(label)
+    }
+
+    pub fn remove_schedule(&mut self, label: impl ScheduleLabel + 'static) -> Option<Schedule> {
+        self.schedules.remove(label)
+    }
+
+    pub fn insert_schedule(
+        &mut self,
+        label: impl ScheduleLabel + 'static,
+        schedule: Schedule,
+    ) -> Option<Schedule> {
+        self.schedules.insert(label, schedule)
+    }
+
     pub fn add_system<In: SystemParam, Marker>(
         &mut self,
         schedule: impl ScheduleLabel + 'static,
