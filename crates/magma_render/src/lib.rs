@@ -18,7 +18,9 @@ use magma_winit::{
 
 use crate::{
     camera::{Camera, CameraRenderData, delete_windowless_cameras, prepare_camera_data},
+    mesh::PbrVertex,
     sync_component::SyncComponentModule,
+    sync_render_assets::SyncRenderAssetsModule,
     sync_windows::{RenderWindow, SurfaceData, SyncWindowsModule},
 };
 
@@ -26,12 +28,12 @@ pub use render_state::RenderState;
 
 pub mod camera;
 pub mod errors;
-mod mesh;
+pub mod mesh;
 pub mod render_graph;
 pub mod render_state;
 pub mod sync_component;
+pub mod sync_render_assets;
 pub mod sync_windows;
-pub mod vertex;
 
 pub struct RenderModule;
 
@@ -48,7 +50,7 @@ impl Module for RenderModule {
         app.register_schedule(RenderSync);
         app.register_schedule(RenderPrepare);
         app.add_system(RenderPrepare, prepare_camera_data).unwrap();
-        // app.add_module(SyncEntityModule);
+        app.add_module(SyncRenderAssetsModule::<mesh::Mesh<PbrVertex>>::default());
         app.add_module(SyncWindowsModule);
         app.add_module(SyncComponentModule::<Camera>::default());
         app.add_module(SyncComponentModule::<Transform>::default());

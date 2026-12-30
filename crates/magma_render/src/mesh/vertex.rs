@@ -1,14 +1,17 @@
 use std::mem;
 
-pub trait Vertex {
+use magma_common::glam::Vec3A;
+
+pub trait Vertex: Send + Sync {
     fn desc() -> wgpu::VertexBufferLayout<'static>;
+    fn pos(&self) -> Vec3A;
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq, PartialOrd, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct PbrVertex {
     pub pos: [f32; 3],
-    pub tex_coords: [f32; 2],
+    pub uv: [f32; 2],
     pub normal: [f32; 3],
 }
 
@@ -35,5 +38,9 @@ impl Vertex for PbrVertex {
                 },
             ],
         }
+    }
+
+    fn pos(&self) -> Vec3A {
+        self.pos.into()
     }
 }
