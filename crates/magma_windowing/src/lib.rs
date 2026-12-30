@@ -9,12 +9,12 @@ use crate::systems::delete_pending_windows;
 pub mod monitor;
 /// Thread safe window handles
 pub mod raw_handle;
+/// windowing-related systems
+pub mod systems;
 /// Provides the [`Window`] component and related types.
 pub mod window;
 /// Window related events
 pub mod window_event;
-
-mod systems;
 
 /// The Window module for the App
 pub struct WindowingModule;

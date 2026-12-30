@@ -1,16 +1,18 @@
-use magma_app::magma_ecs::ComponentStore;
+use magma_app::magma_ecs::component::ComponentsMut;
 
-use crate::ClosingWindow;
+use crate::{ClosingWindow, Window};
 
-pub fn delete_pending_windows(component_store: &mut ComponentStore) {
-    let closing_windows = component_store
-        .get_components_ref::<ClosingWindow>()
-        .unwrap()
+pub fn delete_pending_windows(
+    mut closing_windows: ComponentsMut<ClosingWindow>,
+    mut windows: ComponentsMut<Window>,
+) {
+    let closing_window_ids = closing_windows
         .iter()
         .map(|(id, _)| id)
         .collect::<Vec<usize>>();
 
-    for window in closing_windows {
-        component_store.delete_entity(window);
+    for index in closing_window_ids {
+        windows.remove(index);
+        closing_windows.remove(index);
     }
 }
